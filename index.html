@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>t2</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #15181c; color: #f2f2f2; font: 18px/1.5 system-ui, sans-serif; }
+      .stage, canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      .panel { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); width: min(90%, 460px); text-align: center; }
+      button { width: 100%; padding: 22px; font: 700 26px/1 system-ui, sans-serif; color: #15181c; background: #7fe3a0; border: 0; border-radius: 14px; cursor: pointer; }
+      button:disabled { color: #aaa; background: #3a3f46; cursor: default; }
+      button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+      .bar { height: 8px; margin-top: 18px; background: #3a3f46; border-radius: 4px; overflow: hidden; }
+      .fill { height: 100%; width: 0; background: #7fe3a0; }
+      .message { margin: 14px 0 0; padding: 8px 12px; background: rgba(21, 24, 28, .85); border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <!-- WebXR Export sizes the canvas from its parent, so the canvas needs this wrapper. -->
+    <div class="stage"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
+    <div id="panel" class="panel">
+      <button id="entervr" type="button" disabled>Enter VR</button>
+      <div id="bar" class="bar"><div id="fill" class="fill"></div></div>
+      <p id="status" class="message" role="status">Loading&hellip;</p>
+    </div>
+    <script>
+      const button = document.getElementById("entervr");
+      const message = document.getElementById("status");
+      const fill = document.getElementById("fill");
+      let unityInstance = null;
+      let vrSupported = null; // null until WebXR Export has checked
+
+      function refresh() {
+        if (!unityInstance) return;
+        document.getElementById("bar").style.display = "none";
+        button.disabled = !vrSupported;
+        if (vrSupported) message.textContent = "Ready. Select Enter VR.";
+        else if (!window.isSecureContext) message.textContent = "VR needs a secure (https) page.";
+        else if (!navigator.xr) message.textContent = "This browser has no VR support. Open this page in your headset's browser.";
+        else if (vrSupported === null) message.textContent = "Checking for a headset\u2026";
+        else if (window.top !== window) message.textContent = "VR is not available here. If you are wearing a headset, this page is embedded without permission to use VR.";
+        else message.textContent = "No headset found. Open this page in your headset's browser.";
+      }
+
+      // Sent by the WebXR Export plugin inside the build.
+      document.addEventListener("onVRSupportedCheck", e => { vrSupported = e.detail.supported; refresh(); });
+
+      button.addEventListener("click", () => {
+        if (unityInstance && unityInstance.Module.WebXR) unityInstance.Module.WebXR.toggleVR();
+      });
+
+      const build = "Build/";
+      const config = {
+        dataUrl: build + "CuesWebXR.data",
+        frameworkUrl: build + "CuesWebXR.framework.js",
+        codeUrl: build + "CuesWebXR.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "t2",
+        productVersion: "0.1",
+      };
+
+      const loader = document.createElement("script");
+      loader.src = build + "CuesWebXR.loader.js";
+      loader.onerror = () => { message.textContent = "The study files did not load. Reload the page."; };
+      loader.onload = () => {
+        createUnityInstance(document.getElementById("unity-canvas"), config, p => {
+          fill.style.width = 100 * p + "%";
+        }).then(instance => {
+          unityInstance = instance;
+          refresh();
+        }).catch(reason => { message.textContent = "The study could not start: " + reason; });
+      };
+      document.body.appendChild(loader);
+    </script>
+  </body>
+</html>
